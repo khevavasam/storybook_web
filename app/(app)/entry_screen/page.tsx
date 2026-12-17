@@ -1,4 +1,4 @@
-﻿import Link from "next/link"
+import Link from "next/link"
 import { LogoutButton } from "@/components/custom/logout-button"
 import { ThemeToggle } from "@/components/custom/theme-toggle"
 import {

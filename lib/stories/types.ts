@@ -21,5 +21,6 @@ export interface StoryRecord {
   genres: string[]
   length_minutes: number
   content: GeneratedStoryContent
+  image_url?: string | null
   created_at: string
 }

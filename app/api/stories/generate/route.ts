@@ -92,7 +92,7 @@ export async function POST(request: Request) {
     const genreLabel = genres.length > 0 ? genres.join(", ") : "Fantasy"
 
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       contents: [
         `Write an imaginative, warm, age-appropriate children's storybook.`,
         `Story idea: ${prompt}`,
@@ -119,6 +119,24 @@ export async function POST(request: Request) {
 
     const storyContent = JSON.parse(response.text) as GeneratedStoryContent
 
+    let imageUrl: string | null = null
+
+    try {
+      const svgRes = await ai.models.generateContent({
+        model: "gemini-3.5-flash-lite",
+        contents: `Create a very simple, cute, colorful children's storybook illustration as a valid SVG (viewBox="0 0 400 300") for a story titled "${storyContent.title}". Use flat rounded vector shapes, a soft sky or cozy background, and friendly storybook colors. Do not include any text or letters inside the SVG. Return ONLY raw <svg>...</svg> markup with no markdown fences.`,
+      })
+
+      const raw = svgRes.text?.trim() ?? ""
+      const match = raw.match(/<svg[\s\S]*<\/svg>/i)
+      if (match) {
+        const base64 = Buffer.from(match[0], "utf-8").toString("base64")
+        imageUrl = `data:image/svg+xml;base64,${base64}`
+      }
+    } catch (err) {
+      console.error("SVG generation failed:", err)
+    }
+
     const { data, error: dbError } = await supabase
       .from("stories")
       .insert({
@@ -129,6 +147,7 @@ export async function POST(request: Request) {
         genres,
         length_minutes: lengthMinutes,
         content: storyContent,
+        image_url: imageUrl,
       })
       .select("id")
       .single()

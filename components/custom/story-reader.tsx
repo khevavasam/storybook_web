@@ -62,16 +62,24 @@ export function StoryReader({ story }: { story: StoryRecord }) {
       {/* Left pane: Illustration canvas */}
       <Card className="overflow-hidden rounded-3xl border-border/80">
         <CardContent className="flex h-full min-h-[320px] flex-col justify-between p-6">
-          <div
-            className={`flex flex-1 flex-col items-center justify-center rounded-2xl bg-gradient-to-br ${gradient} p-6 text-center`}
-          >
-            <span className="mb-3 rounded-full border border-border/60 bg-background/80 px-3 py-1 text-xs font-medium text-muted-foreground">
-              Page {currentPage.pageNumber} of {pages.length}
-            </span>
-            <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-              {currentPage.illustrationPrompt}
-            </p>
-          </div>
+          {story.image_url ? (
+            <img
+              src={story.image_url}
+              alt={story.title}
+              className="h-full w-full flex-1 rounded-2xl object-cover"
+            />
+          ) : (
+            <div
+              className={`flex flex-1 flex-col items-center justify-center rounded-2xl bg-gradient-to-br ${gradient} p-6 text-center`}
+            >
+              <span className="mb-3 rounded-full border border-border/60 bg-background/80 px-3 py-1 text-xs font-medium text-muted-foreground">
+                Page {currentPage.pageNumber} of {pages.length}
+              </span>
+              <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
+                {currentPage.illustrationPrompt}
+              </p>
+            </div>
+          )}
         </CardContent>
       </Card>
 

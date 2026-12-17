@@ -128,3 +128,18 @@
     @apply font-sans;
   }
 }
+
+.login-theme {
+  --background: #fff;
+  --login-canvas: #faf5eb;
+  --foreground: #382c44;
+  --card: #fffdfa;
+  --card-foreground: var(--foreground);
+  --primary: #705293;
+  --primary-foreground: #fff;
+  --muted-foreground: #716779;
+  --ring: var(--primary);
+  --input: #dfd6e2;
+  --border: #ece2d8;
+  --destructive: #992940;
+}

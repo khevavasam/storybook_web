@@ -2,6 +2,7 @@ import { type ReactNode } from "react";
 import Link from "next/link";
 
 import { LogoutButton } from "@/components/custom/logout-button";
+import { ThemeToggle } from "@/components/custom/theme-toggle";
 
 const navigation = [
   { href: "/home", label: "Home" },
@@ -29,7 +30,8 @@ export default function MainLayout({ children }: { children: ReactNode }) {
               ))}
             </ul>
           </nav>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
             <LogoutButton />
           </div>
         </div>

@@ -18,6 +18,6 @@ export default function LoginPage() {
 }
 
 async function GuestLogin() {
-  if (await currentUserId()) redirect("/home")
+  if (await currentUserId()) redirect("/entry_screen")
   return <LoginForm />
 }

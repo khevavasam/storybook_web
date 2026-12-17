@@ -6,7 +6,7 @@ export async function GET(request: Request) {
   if (code) {
     const client = await serverClient(true)
     const { error } = await client.auth.exchangeCodeForSession(code)
-    if (!error) redirect("/home")
+    if (!error) redirect("/entry_screen")
   }
 
   redirect("/login?error=oauth")

@@ -1,5 +1,5 @@
-﻿import { PageHeading } from "@/components/custom/page-heading";
+import { ExploreStories } from "@/components/custom/explore/explore-stories"
 
 export default function ExplorePage() {
-  return <PageHeading>Explore stories</PageHeading>;
+  return <ExploreStories />
 }

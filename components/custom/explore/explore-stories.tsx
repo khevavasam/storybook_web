@@ -1,23 +1,40 @@
 "use client"
 
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
+import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react"
 import { ArrowLeft, Maximize2 } from "lucide-react"
 
 import { ExploreReader } from "@/components/custom/explore/explore-reader"
 import { StoryDialog } from "@/components/custom/explore/story-dialog"
 import { StoryList } from "@/components/custom/explore/story-list"
 import { StoryCard } from "@/components/custom/stories/story-card"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { readingTime, stories } from "@/lib/stories/explore-mocks"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import type { StoryCatalog, StoryDetails } from "@/lib/stories/types"
+
+interface ExploreStoriesProps {
+  catalog: StoryCatalog
+  query: string
+  genre: string
+}
 
 type ExploreView = { mode: "grid" } | { mode: "split" | "fullscreen"; storyId: string }
+type Result =
+  { status: "loading" } | { status: "error" } | { status: "success"; story: StoryDetails }
 
-const perPage = 12
 const desktopQuery = "(min-width: 48rem)"
+const genres = ["Bedtime", "Adventure", "Fantasy"]
 
 function subscribeToDesktop(change: () => void) {
   const media = window.matchMedia(desktopQuery)
@@ -25,44 +42,103 @@ function subscribeToDesktop(change: () => void) {
   return () => media.removeEventListener("change", change)
 }
 
-export function ExploreStories() {
-  const desktop = useSyncExternalStore(subscribeToDesktop, () => window.matchMedia(desktopQuery).matches, () => false)
+export function ExploreStories({ catalog, query, genre }: ExploreStoriesProps) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const desktop = useSyncExternalStore(
+    subscribeToDesktop,
+    () => window.matchMedia(desktopQuery).matches,
+    () => false,
+  )
   const [view, setView] = useState<ExploreView>({ mode: "grid" })
-  const [query, setQuery] = useState("")
-  const [genre, setGenre] = useState("")
-  const [page, setPage] = useState(1)
-
-  const opener = useRef<{ button: HTMLButtonElement; scroll: number } | null>(null)
+  const [result, setResult] = useState<Result>({ status: "loading" })
+  const [retry, setRetry] = useState(0)
+  const [isPending, startTransition] = useTransition()
   const search = useRef<HTMLInputElement>(null)
+  const timer = useRef<number | undefined>(undefined)
+  const opener = useRef<HTMLButtonElement>(null)
   const back = useRef<HTMLButtonElement>(null)
   const fullscreen = useRef<HTMLButtonElement>(null)
+  const scrollPosition = useRef(0)
   const restoreFullscreen = useRef(false)
 
-  const filtered = stories.filter((story) =>
-    (!genre || story.genre === genre) && story.title.toLowerCase().includes(query.trim().toLowerCase())
-  )
-  const pageCount = Math.ceil(filtered.length / perPage)
-  const visible = filtered.slice((page - 1) * perPage, page * perPage)
-  const selected = view.mode === "grid" ? undefined : stories.find((story) => story.id === view.storyId)
-  const dialogOpen = Boolean(selected && (!desktop || view.mode === "fullscreen"))
-  const showSplit = Boolean(desktop && selected)
+  const { stories, total, page, pageCount } = catalog
+  const selectedId = view.mode === "grid" ? null : view.storyId
+  const selected = stories.find((story) => story.id === selectedId)
+  const dialogOpen = !desktop || view.mode === "fullscreen"
+  const showSplit = Boolean(selected && !dialogOpen)
+
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  function updateFilters(value: string, category: string, nextPage = 1) {
+    window.clearTimeout(timer.current)
+    const params = new URLSearchParams()
+    if (value.trim()) params.set("query", value.trim())
+    if (category) params.set("genre", category)
+    if (nextPage > 1) params.set("page", String(nextPage))
+    const suffix = params.toString()
+    startTransition(() => {
+      router.replace(suffix ? pathname + "?" + suffix : pathname, { scroll: false })
+    })
+  }
+
+  useEffect(() => {
+    if (!selectedId) return
+    const controller = new AbortController()
+    async function loadStory(id: string) {
+      try {
+        const response = await fetch("/api/stories/" + encodeURIComponent(id), {
+          signal: controller.signal,
+          cache: "no-store",
+        })
+        if (!response.ok) throw new Error("Could not load story")
+        const story: StoryDetails = await response.json()
+        const pages = story?.content?.pages
+        if (
+          story?.id !== id ||
+          !Array.isArray(pages) ||
+          !pages.length ||
+          pages.some((p) => typeof p?.text !== "string" || typeof p?.heading !== "string") ||
+          typeof story.content.moral !== "string"
+        ) {
+          throw new Error("Invalid story content")
+        }
+        if (!controller.signal.aborted) setResult({ status: "success", story })
+      } catch {
+        if (!controller.signal.aborted) setResult({ status: "error" })
+      }
+    }
+    void loadStory(selectedId)
+    return () => controller.abort()
+  }, [selectedId, retry])
 
   useLayoutEffect(() => {
     if (view.mode === "grid" && opener.current) {
-      const { button, scroll } = opener.current
+      window.scrollTo({ top: scrollPosition.current, behavior: "instant" })
+      opener.current.focus({ preventScroll: true })
       opener.current = null
-      window.scrollTo({ top: scroll, behavior: "instant" })
-      button.focus({ preventScroll: true })
     }
   }, [view.mode])
 
   useLayoutEffect(() => {
-    if (showSplit && !dialogOpen && !restoreFullscreen.current) back.current?.focus()
-  }, [showSplit, dialogOpen])
+    if (!showSplit) return
+    const target = restoreFullscreen.current ? fullscreen : back
+    target.current?.focus({ preventScroll: true })
+    restoreFullscreen.current = false
+  }, [showSplit])
+
+  function selectStory(storyId: string) {
+    if (storyId === selectedId) return
+    setResult({ status: "loading" })
+    setView({ mode: "split", storyId })
+  }
 
   function openStory(storyId: string, button: HTMLButtonElement) {
-    opener.current = { button, scroll: window.scrollY }
-    setView({ mode: "split", storyId })
+    window.clearTimeout(timer.current)
+    if (search.current) search.current.value = query
+    opener.current = button
+    scrollPosition.current = window.scrollY
+    selectStory(storyId)
   }
 
   function closeReader() {
@@ -73,16 +149,38 @@ export function ExploreStories() {
     if (desktop && selected) {
       restoreFullscreen.current = true
       setView({ mode: "split", storyId: selected.id })
-    } else {
-      closeReader()
+    } else closeReader()
+  }
+
+  function renderStory() {
+    if (result.status === "error") {
+      return (
+        <div className="space-y-4 py-12 text-center">
+          <p role="alert">Could not load this story.</p>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setResult({ status: "loading" })
+              setRetry((value) => value + 1)
+            }}
+          >
+            Try again
+          </Button>
+        </div>
+      )
     }
+    if (result.status !== "success" || result.story.id !== selectedId) {
+      return (
+        <p role="status" className="py-12 text-center text-muted-foreground">
+          Loading story…
+        </p>
+      )
+    }
+    return <ExploreReader story={result.story} />
   }
 
   return (
-    <section
-      data-explore-reading={showSplit ? "" : undefined}
-      className={showSplit ? "flex min-h-0 flex-1 flex-col" : "mx-auto max-w-6xl space-y-6"}
-    >
+    <section className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col">
       <div hidden={Boolean(selected)} className="space-y-6">
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Explore stories.</h1>
         <div className="flex flex-wrap items-center gap-3">
@@ -91,114 +189,161 @@ export function ExploreStories() {
             type="search"
             aria-label="Search stories"
             placeholder="Search stories"
-            value={query}
-            onChange={(event) => { setQuery(event.target.value); setPage(1) }}
+            defaultValue={query}
+            onChange={(event) => {
+              const value = event.currentTarget.value
+              window.clearTimeout(timer.current)
+              timer.current = window.setTimeout(() => updateFilters(value, genre), 350)
+            }}
             className="w-full sm:w-56"
           />
           <select
             aria-label="Genre"
             value={genre}
-            onChange={(event) => { setGenre(event.target.value); setPage(1) }}
-            className="h-9 rounded-xl border border-input bg-card px-3 text-sm text-card-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            disabled={isPending}
+            onChange={(event) =>
+              updateFilters(search.current?.value ?? query, event.target.value)
+            }
+            className="h-9 rounded-xl border border-input bg-card px-3 text-sm text-card-foreground"
           >
             <option value="">All genres</option>
-            <option>Bedtime</option>
-            <option>Fantasy</option>
-            <option>Adventure</option>
+            {genres.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
           </select>
           <p role="status" className="ml-auto text-sm text-muted-foreground">
-            {filtered.length} {filtered.length === 1 ? "story" : "stories"}
+            {isPending ? "Loading…" : total + (total === 1 ? " story" : " stories")}
           </p>
         </div>
 
-        {visible.length > 0 ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {visible.map((story) => <StoryCard key={story.id} story={story} onOpen={openStory} />)}
+        {stories.length > 0 ? (
+          <div
+            inert={isPending}
+            aria-busy={isPending}
+            className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            {stories.map((story) => (
+              <StoryCard key={story.id} story={story} onOpen={openStory} />
+            ))}
+          </div>
+        ) : query || genre || page > 1 ? (
+          <div className="space-y-4 py-12 text-center">
+            <p className="text-muted-foreground">No stories match your filters.</p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (search.current) search.current.value = ""
+                updateFilters("", "")
+                search.current?.focus()
+              }}
+            >
+              Clear filters
+            </Button>
           </div>
         ) : (
-          <div className="space-y-3 py-12 text-center">
-            <p className="text-muted-foreground">No stories match your filters.</p>
-            <Button variant="outline" onClick={() => {
-              setQuery("")
-              setGenre("")
-              setPage(1)
-              search.current?.focus()
-            }}>Clear filters</Button>
-          </div>
+          <Card>
+            <CardContent className="space-y-4 py-12 text-center">
+              <h2 className="text-2xl font-semibold">No stories yet</h2>
+              <p className="text-muted-foreground">
+                Create your first story and start exploring.
+              </p>
+              <Link href="/generate" className={buttonVariants()}>
+                Generate a story
+              </Link>
+            </CardContent>
+          </Card>
         )}
 
         {pageCount > 1 && (
           <nav aria-label="Story pages" className="flex items-center justify-center gap-3">
-            <Button variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
-            <span aria-live="polite" className="text-sm text-muted-foreground">{page} / {pageCount}</span>
-            <Button variant="outline" disabled={page === pageCount} onClick={() => setPage(page + 1)}>Next</Button>
+            <Button
+              variant="outline"
+              disabled={page <= 1 || isPending}
+              onClick={() => updateFilters(query, genre, page - 1)}
+            >
+              Previous
+            </Button>
+            <span aria-live="polite" className="text-sm text-muted-foreground">
+              {page} / {pageCount}
+            </span>
+            <Button
+              variant="outline"
+              disabled={page >= pageCount || isPending}
+              onClick={() => updateFilters(query, genre, page + 1)}
+            >
+              Next
+            </Button>
           </nav>
         )}
       </div>
 
-      {selected && (
-        <TooltipProvider delay={350}>
-          {showSplit && (
-            <div className="grid min-h-0 flex-1 grid-cols-12 grid-rows-1 gap-6">
-              <article className="col-span-8 min-h-0 min-w-0">
-                <Card className="h-full min-h-0">
-                  <CardHeader>
-                    <div className="flex items-center gap-3">
-                      <Tooltip>
-                        <TooltipTrigger
-                          aria-label="Back to stories"
-                          render={<Button ref={back} variant="ghost" size="icon" onClick={closeReader} />}
-                        >
-                          <ArrowLeft aria-hidden="true" />
-                        </TooltipTrigger>
-                        <TooltipContent side="bottom">Back to stories</TooltipContent>
-                      </Tooltip>
-                      <div className="min-w-0 flex-1">
-                        <h1 className="text-2xl font-bold tracking-tight">{selected.title}</h1>
-                        <p className="text-sm text-muted-foreground">{selected.genre} · {readingTime}</p>
-                      </div>
-                      <Tooltip>
-                        <TooltipTrigger
-                          aria-label="Open fullscreen"
-                          render={
-                            <Button
-                              ref={fullscreen}
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => setView({ mode: "fullscreen", storyId: selected.id })}
-                            />
-                          }
-                        >
-                          <Maximize2 aria-hidden="true" />
-                        </TooltipTrigger>
-                        <TooltipContent side="bottom">Open fullscreen</TooltipContent>
-                      </Tooltip>
-                    </div>
-                  </CardHeader>
-                  <ScrollArea key={selected.id} className="min-h-0 flex-1">
-                    {!dialogOpen && (
-                      <CardContent>
-                        <ExploreReader story={selected} />
-                      </CardContent>
-                    )}
-                  </ScrollArea>
-                </Card>
-              </article>
-              <StoryList stories={filtered} selected={selected.id} onSelect={(storyId) => setView({ mode: "split", storyId })} />
-            </div>
-          )}
-          <StoryDialog
-            story={selected}
-            desktop={desktop}
-            open={dialogOpen}
-            onClose={closeDialog}
-            finalFocus={() => {
-              if (!restoreFullscreen.current) return false
-              restoreFullscreen.current = false
-              return fullscreen.current ?? false
-            }}
-          />
-        </TooltipProvider>
+      {showSplit && selected && (
+        <div className="grid min-h-0 flex-1 grid-cols-12 gap-6">
+          <Card className="col-span-8 flex min-h-0 min-w-0 flex-col">
+            <CardHeader>
+              <div className="flex items-center gap-3">
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        ref={back}
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Back to stories"
+                        onClick={closeReader}
+                      />
+                    }
+                  >
+                    <ArrowLeft />
+                  </TooltipTrigger>
+                  <TooltipContent>Back to stories</TooltipContent>
+                </Tooltip>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <h1 className="text-2xl font-bold tracking-tight">{selected.title}</h1>
+                  <p className="text-sm text-muted-foreground">
+                    {selected.genres.length > 0 && <>{selected.genres.join(", ")} · </>}
+                    {selected.length_minutes} min read
+                  </p>
+                </div>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        ref={fullscreen}
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Open fullscreen"
+                        onClick={() => setView({ mode: "fullscreen", storyId: selected.id })}
+                      />
+                    }
+                  >
+                    <Maximize2 />
+                  </TooltipTrigger>
+                  <TooltipContent>Open fullscreen</TooltipContent>
+                </Tooltip>
+              </div>
+            </CardHeader>
+            <ScrollArea key={selected.id} className="min-h-0 flex-1">
+              <CardContent className="pb-6">{renderStory()}</CardContent>
+            </ScrollArea>
+          </Card>
+          <div className="col-span-4 min-h-0 min-w-0">
+            <StoryList stories={stories} selected={selected.id} onSelect={selectStory} />
+          </div>
+        </div>
+      )}
+
+      {dialogOpen && selected && (
+        <StoryDialog
+          story={selected}
+          desktop={desktop}
+          onClose={closeDialog}
+          returnFocus={desktop ? fullscreen : opener}
+        >
+          {renderStory()}
+        </StoryDialog>
       )}
     </section>
   )

@@ -24,3 +24,30 @@ export interface StoryRecord {
   image_url?: string | null
   created_at: string
 }
+
+export type StoryPreview = Pick<
+  StoryRecord,
+  | "id"
+  | "title"
+  | "summary"
+  | "genres"
+  | "length_minutes"
+  | "image_url"
+  | "created_at"
+>
+
+export type StoryDetails = StoryPreview &
+  Pick<StoryRecord, "content">
+
+export interface StoryFilters {
+  query?: string
+  genre?: string
+  page?: number
+}
+
+export interface StoryCatalog {
+  stories: StoryPreview[]
+  total: number
+  page: number
+  pageCount: number
+}

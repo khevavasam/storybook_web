@@ -1,59 +1,93 @@
-import type { ComponentProps } from "react"
+import type { ReactNode, RefObject } from "react"
 import { Minimize2, X } from "lucide-react"
 
-import { ExploreReader } from "@/components/custom/explore/explore-reader"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { readingTime, type ExploreStory } from "@/lib/stories/explore-mocks"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import type { StoryPreview } from "@/lib/stories/types"
+
+interface StoryDialogProps {
+  story: StoryPreview
+  desktop: boolean
+  onClose: () => void
+  returnFocus: RefObject<HTMLButtonElement | null>
+  children: ReactNode
+}
 
 export function StoryDialog({
   story,
-  open,
   desktop,
   onClose,
-  finalFocus,
-}: {
-  story: ExploreStory
-  open: boolean
-  desktop: boolean
-  onClose: () => void
-  finalFocus: ComponentProps<typeof DialogContent>["finalFocus"]
-}) {
+  returnFocus,
+  children,
+}: StoryDialogProps) {
+  const Icon = desktop ? Minimize2 : X
   const label = desktop ? "Exit fullscreen" : "Close"
 
   return (
-    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose() }}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
       <DialogContent
         showCloseButton={false}
-        finalFocus={finalFocus}
-        className="inset-0 flex size-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none bg-background p-0 text-foreground sm:max-w-none data-open:animate-none data-closed:animate-none"
+        finalFocus={() => returnFocus.current ?? false}
+        aria-describedby={undefined}
+        className="flex h-dvh w-full max-w-none flex-col overflow-hidden rounded-none bg-background sm:max-w-none"
       >
-        <div className="shrink-0 border-b px-6 py-4">
-          <div className="mx-auto flex max-w-prose items-center justify-between gap-3">
-            <div className="min-w-0">
-              <DialogTitle className="text-2xl leading-tight font-bold">{story.title}</DialogTitle>
-              <p className="text-sm text-muted-foreground">{story.genre} · {readingTime}</p>
-            </div>
-            <Tooltip>
-              <TooltipTrigger
-                aria-label={label}
-                render={<DialogClose render={<Button variant="ghost" size="icon" />} />}
-              >
-                {desktop ? <Minimize2 aria-hidden="true" /> : <X aria-hidden="true" />}
-              </TooltipTrigger>
-              <TooltipContent side="bottom">{label}</TooltipContent>
-            </Tooltip>
+        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <DialogTitle className="text-2xl font-bold tracking-tight">
+              {story.title}
+            </DialogTitle>
+
+            <p className="text-sm text-muted-foreground">
+              {story.genres.length > 0 && (
+                <>{story.genres.join(", ")} · </>
+              )}
+
+              {story.length_minutes} min read
+            </p>
           </div>
+
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <DialogClose
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={label}
+                    />
+                  }
+                />
+              }
+            >
+              <Icon />
+            </TooltipTrigger>
+
+            <TooltipContent>{label}</TooltipContent>
+          </Tooltip>
         </div>
-        {open && (
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="px-6 py-6">
-              <ExploreReader story={story} />
-            </div>
-          </ScrollArea>
-        )}
+
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="mx-auto max-w-3xl px-2 pb-8">
+            {children}
+          </div>
+        </ScrollArea>
       </DialogContent>
     </Dialog>
   )

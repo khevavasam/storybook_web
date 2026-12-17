@@ -1,16 +1,57 @@
-import Image from "next/image"
+import { StoryCover } from "@/components/custom/stories/story-cover"
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import type { StoryDetails } from "@/lib/stories/types"
 
-import type { ExploreStory } from "@/lib/stories/explore-mocks"
+interface ExploreReaderProps {
+  story: StoryDetails
+}
 
-export function ExploreReader({ story }: { story: ExploreStory }) {
+export function ExploreReader({ story }: ExploreReaderProps) {
+  const { pages, moral } = story.content
+
   return (
-    <div className="mx-auto max-w-prose space-y-5">
-      <div className="relative aspect-video overflow-hidden rounded-xl">
-        <Image src={story.cover} alt="" fill sizes="(min-width: 768px) 640px, 90vw" className="object-cover" />
+    <article className="mx-auto max-w-prose space-y-8">
+      <StoryCover
+        src={story.image_url}
+        className="aspect-video w-full rounded-xl"
+        sizes="(min-width: 768px) 65ch, 100vw"
+      />
+
+      <div className="space-y-8">
+        {pages.map((page) => (
+          <section
+            key={page.pageNumber}
+            className="space-y-3"
+          >
+            {page.heading && (
+              <h2 className="text-xl font-semibold tracking-tight">
+                {page.heading}
+              </h2>
+            )}
+
+            <p className="whitespace-pre-line text-lg leading-relaxed">
+              {page.text}
+            </p>
+          </section>
+        ))}
       </div>
-      <div className="space-y-5 text-lg leading-relaxed">
-        {story.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-      </div>
-    </div>
+
+      {moral && (
+        <Card className="bg-secondary">
+          <CardHeader>
+            <CardTitle>Moral of the story</CardTitle>
+          </CardHeader>
+
+          <CardContent>
+            <p className="leading-relaxed">{moral}</p>
+          </CardContent>
+        </Card>
+      )}
+    </article>
   )
 }

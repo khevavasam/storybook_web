@@ -5,7 +5,7 @@ import { LogoutButton } from "@/components/custom/logout-button";
 import { ThemeToggle } from "@/components/custom/theme-toggle";
 
 const navigation = [
-  { href: "/home", label: "Home" },
+
   { href: "/generate", label: "Generate" },
   { href: "/explore", label: "Explore" },
   { href: "/library", label: "Library" },
@@ -16,7 +16,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
     <>
       <header className="border-b">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-3 px-6 py-4">
-          <Link href="/home" className="font-semibold">
+          <Link href="/entry_screen" className="font-semibold">
             Storybook
           </Link>
           <nav aria-label="Main navigation">

@@ -24,8 +24,8 @@ A multilingual web application for generating, exploring and reading children's 
 ## Project Structure
 
 - `app/` — pages, layouts and API routes
-- `components/` — reusable UI components
-- `features/` — application features
+- `components/custom/` — application components
+- `components/ui/` — shadcn/ui components
 - `lib/` — utilities and database integration
 - `messages/` — translations
 - `public/` — static assets

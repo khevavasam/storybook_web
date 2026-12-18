@@ -21,12 +21,17 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { STORY_GENRES } from "@/lib/stories/genres"
 import type { StoryCatalog, StoryDetails } from "@/lib/stories/types"
 
 interface ExploreStoriesProps {
   catalog: StoryCatalog
   query: string
   genre: string
+  heading?: string
+  initialStoryId?: string | null
+  emptyTitle?: string
+  emptyDescription?: string
 }
 
 type ExploreView = { mode: "grid" } | { mode: "split" | "fullscreen"; storyId: string }
@@ -34,7 +39,6 @@ type Result =
   { status: "loading" } | { status: "error" } | { status: "success"; story: StoryDetails }
 
 const desktopQuery = "(min-width: 48rem)"
-const genres = ["Bedtime", "Adventure", "Fantasy"]
 
 function subscribeToDesktop(change: () => void) {
   const media = window.matchMedia(desktopQuery)
@@ -42,7 +46,15 @@ function subscribeToDesktop(change: () => void) {
   return () => media.removeEventListener("change", change)
 }
 
-export function ExploreStories({ catalog, query, genre }: ExploreStoriesProps) {
+export function ExploreStories({
+  catalog,
+  query,
+  genre,
+  heading = "Explore stories.",
+  initialStoryId = null,
+  emptyTitle = "No stories yet",
+  emptyDescription = "Create your first story and start exploring.",
+}: ExploreStoriesProps) {
   const router = useRouter()
   const pathname = usePathname()
   const desktop = useSyncExternalStore(
@@ -50,7 +62,14 @@ export function ExploreStories({ catalog, query, genre }: ExploreStoriesProps) {
     () => window.matchMedia(desktopQuery).matches,
     () => false,
   )
-  const [view, setView] = useState<ExploreView>({ mode: "grid" })
+  const hasInitialStory = Boolean(
+    initialStoryId && catalog.stories.some((story) => story.id === initialStoryId),
+  )
+  const [view, setView] = useState<ExploreView>(
+    hasInitialStory && initialStoryId
+      ? { mode: "split", storyId: initialStoryId }
+      : { mode: "grid" },
+  )
   const [result, setResult] = useState<Result>({ status: "loading" })
   const [retry, setRetry] = useState(0)
   const [isPending, startTransition] = useTransition()
@@ -143,6 +162,14 @@ export function ExploreStories({ catalog, query, genre }: ExploreStoriesProps) {
 
   function closeReader() {
     setView({ mode: "grid" })
+    if (initialStoryId) {
+      const params = new URLSearchParams(window.location.search)
+      if (params.has("story")) {
+        params.delete("story")
+        const suffix = params.toString()
+        router.replace(suffix ? `${pathname}?${suffix}` : pathname, { scroll: false })
+      }
+    }
   }
 
   function closeDialog() {
@@ -180,9 +207,12 @@ export function ExploreStories({ catalog, query, genre }: ExploreStoriesProps) {
   }
 
   return (
-    <section className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col">
+    <section
+      data-explore-reading={showSplit ? "" : undefined}
+      className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col"
+    >
       <div hidden={Boolean(selected)} className="space-y-6">
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Explore stories.</h1>
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{heading}</h1>
         <div className="flex flex-wrap items-center gap-3">
           <Input
             ref={search}
@@ -207,7 +237,7 @@ export function ExploreStories({ catalog, query, genre }: ExploreStoriesProps) {
             className="h-9 rounded-xl border border-input bg-card px-3 text-sm text-card-foreground"
           >
             <option value="">All genres</option>
-            {genres.map((item) => (
+            {STORY_GENRES.map((item) => (
               <option key={item} value={item}>
                 {item}
               </option>
@@ -245,9 +275,9 @@ export function ExploreStories({ catalog, query, genre }: ExploreStoriesProps) {
         ) : (
           <Card>
             <CardContent className="space-y-4 py-12 text-center">
-              <h2 className="text-2xl font-semibold">No stories yet</h2>
+              <h2 className="text-2xl font-semibold">{emptyTitle}</h2>
               <p className="text-muted-foreground">
-                Create your first story and start exploring.
+                {emptyDescription}
               </p>
               <Link href="/generate" className={buttonVariants()}>
                 Generate a story

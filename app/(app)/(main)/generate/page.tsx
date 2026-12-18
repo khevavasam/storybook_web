@@ -1,57 +1,17 @@
 ﻿"use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
+import { Sparkles } from "lucide-react"
+
+import { GenerateLoading } from "@/components/custom/generate-loading"
 import { PageHeading } from "@/components/custom/page-heading"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-
-function SparklesIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
-      <path d="M20 3v4" />
-      <path d="M22 5h-4" />
-    </svg>
-  )
-}
-
-function LoaderIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-    </svg>
-  )
-}
-
-const STORY_GENRES = [
-  "Bedtime",
-  "Adventure",
-  "Fantasy",
-  "Mystery",
-  "Sci-Fi",
-] as const
+import { MAX_GENRES, MIN_GENRES, STORY_GENRES } from "@/lib/stories/genres"
 
 const STORY_LENGTHS = [
   { value: "3", label: "3 min", description: "Short · ~3 minute read" },
@@ -74,6 +34,7 @@ export default function GeneratePage() {
   const [storyLength, setStoryLength] = useState<string>("3")
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
 
   const selectedLength =
     STORY_LENGTHS.find((item) => item.value === storyLength) ?? STORY_LENGTHS[0]
@@ -86,16 +47,31 @@ export default function GeneratePage() {
     setPrompt(nextPrompt)
   }
 
+  function handleGenresChange(values: string[]) {
+    if (values.length < MIN_GENRES || values.length > MAX_GENRES) return
+    setGenres(values)
+  }
+
+  function handleCancel() {
+    abortRef.current?.abort()
+    abortRef.current = null
+    setIsGenerating(false)
+  }
+
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!prompt.trim() || isGenerating) return
 
+    const controller = new AbortController()
+    abortRef.current = controller
     setError(null)
     setIsGenerating(true)
+
     try {
       const response = await fetch("/api/stories/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           prompt: prompt.trim(),
           genres,
@@ -106,18 +82,35 @@ export default function GeneratePage() {
       const data = (await response.json()) as { id?: string; error?: string }
       if (!response.ok || !data.id) {
         setError(data.error ?? "Failed to generate story. Please try again.")
+        setIsGenerating(false)
         return
       }
 
-      router.push(`/stories/${data.id}`)
-    } catch {
+      router.push(`/library?story=${encodeURIComponent(data.id)}`)
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return
+      }
       setError("Network error while generating your story. Please try again.")
-    } finally {
       setIsGenerating(false)
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null
+      }
     }
   }
 
-  const canSubmit = prompt.trim().length > 0 && !isGenerating
+  if (isGenerating) {
+    return (
+      <GenerateLoading
+        genres={genres}
+        lengthMinutes={Number(storyLength)}
+        onCancel={handleCancel}
+      />
+    )
+  }
+
+  const canSubmit = prompt.trim().length > 0 && genres.length >= MIN_GENRES
 
   return (
     <div className="space-y-6">
@@ -139,7 +132,7 @@ export default function GeneratePage() {
                   onClick={handleSurpriseMe}
                   className="h-auto gap-1.5 px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  <SparklesIcon className="h-3.5 w-3.5" />
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   Surprise me
                 </Button>
               </div>
@@ -158,30 +151,36 @@ export default function GeneratePage() {
               </p>
             </div>
 
-            {/* Story Genres (Multiple Choice) */}
+            {/* Story Genres (1 to 5 choices) */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <Label className="text-sm font-semibold">Story genres</Label>
                 <span className="text-xs text-muted-foreground">
-                  Select one or more
+                  Select {MIN_GENRES}–{MAX_GENRES} ({genres.length}/{MAX_GENRES})
                 </span>
               </div>
               <ToggleGroup
                 multiple
                 value={genres}
-                onValueChange={setGenres}
+                onValueChange={handleGenresChange}
                 className="flex flex-wrap justify-start gap-2"
               >
-                {STORY_GENRES.map((genre) => (
-                  <ToggleGroupItem
-                    key={genre}
-                    value={genre}
-                    variant="outline"
-                    className="rounded-full px-4 text-xs sm:text-sm data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
-                  >
-                    {genre}
-                  </ToggleGroupItem>
-                ))}
+                {STORY_GENRES.map((genre) => {
+                  const isSelected = genres.includes(genre)
+                  const atLimit = genres.length >= MAX_GENRES && !isSelected
+
+                  return (
+                    <ToggleGroupItem
+                      key={genre}
+                      value={genre}
+                      variant="outline"
+                      disabled={atLimit}
+                      className="rounded-full px-4 text-xs sm:text-sm aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                    >
+                      {genre}
+                    </ToggleGroupItem>
+                  )
+                })}
               </ToggleGroup>
             </div>
 
@@ -201,7 +200,8 @@ export default function GeneratePage() {
                   <ToggleGroupItem
                     key={item.value}
                     value={item.value}
-                    className="rounded-full px-4 text-xs text-muted-foreground sm:text-sm data-[state=on]:bg-muted data-[state=on]:text-foreground"
+                    variant="outline"
+                    className="rounded-full px-4 text-xs text-muted-foreground sm:text-sm aria-pressed:border-primary aria-pressed:bg-secondary aria-pressed:text-foreground"
                   >
                     {item.label}
                   </ToggleGroupItem>
@@ -228,17 +228,8 @@ export default function GeneratePage() {
                 disabled={!canSubmit}
                 className="w-full gap-2 rounded-full"
               >
-                {isGenerating ? (
-                  <>
-                    <LoaderIcon className="h-4 w-4 animate-spin" />
-                    Generating story...
-                  </>
-                ) : (
-                  <>
-                    <SparklesIcon className="h-4 w-4" />
-                    Generate story
-                  </>
-                )}
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                Generate story
               </Button>
 
               <p className="text-center text-xs text-muted-foreground">

@@ -13,7 +13,8 @@ const STORY_PREVIEW_FIELDS =
   "id, title, summary, genres, length_minutes, image_url, created_at"
 
 export async function getStories(
-  filters: StoryFilters = {}
+  filters: StoryFilters = {},
+  userId?: string
 ): Promise<StoryCatalog> {
   const supabase = await serverClient()
 
@@ -32,6 +33,10 @@ export async function getStories(
     .select(STORY_PREVIEW_FIELDS, { count: "exact" })
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
+
+  if (userId) {
+    request = request.eq("user_id", userId)
+  }
 
   if (query) {
     const escaped = query.replace(/[\\%_]/g, "\\$&")
@@ -57,6 +62,13 @@ export async function getStories(
     page,
     pageCount: Math.ceil(total / PAGE_SIZE),
   }
+}
+
+export async function getUserStories(
+  userId: string,
+  filters: StoryFilters = {}
+): Promise<StoryCatalog> {
+  return getStories(filters, userId)
 }
 
 export async function getStoryById(

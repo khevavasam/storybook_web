@@ -7,6 +7,7 @@ create table if not exists public.stories (
   genres text[] not null default '{}',
   length_minutes integer not null default 3,
   content jsonb not null,
+  image_url text,
   created_at timestamptz not null default now()
 );
 

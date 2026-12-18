@@ -1,47 +1,77 @@
 # Storybook
 
-A multilingual web application for generating, exploring and reading children's stories in English, Finnish and Swedish.
+A web application for generating, exploring, and reading children's stories.
 
 ## Tech Stack
 
-- Next.js
-- React
-- TypeScript
-- Tailwind CSS
-- shadcn/ui (Base UI, Maia)
-- Supabase / PostgreSQL
+- Next.js (App Router)
+- React & TypeScript
+- Tailwind CSS & shadcn/ui (Base UI, Maia)
+- Supabase / PostgreSQL & Google OAuth
+- Google Gemini API (`@google/genai`)
+- Docker (optional)
 
 ## Features
 
-- User authentication
-- AI story generation
-- Story exploration
-- Multilingual reading
-- Personal library
-- Story sharing
-- PDF export
+- Google authentication via Supabase
+- AI story & SVG cover generation with Gemini (15 genres, 1–5 selectable per story, 3/5/10 min lengths)
+- Story exploration with search, genre filtering, split-view reader, and fullscreen dialog
+- Personal library reusing the same reader experience
+- Multiple light and dark themes (`Lavender`, `Forest`, `Blossom`, `Honey`, `Dark`, `Dark Forest`, `Dark Magic`)
 
 ## Project Structure
 
-- `app/` — pages, layouts and API routes
-- `components/custom/` — application components
+- `app/` — pages, layouts, and API routes (`/api/stories/generate`, `/api/stories/[id]`)
+- `components/custom/` — application components (navbar, theme provider, explore/library reader, loading state)
 - `components/ui/` — shadcn/ui components
-- `lib/` — utilities and database integration
-- `messages/` — translations
+- `lib/` — utilities, shared story types/genres/queries, and Supabase clients
+- `supabase/` — SQL schema (`stories.sql`)
 - `public/` — static assets
 
-## Getting Started
+## Environment Setup
+
+Copy `.env.example` to `.env.local` and fill in your credentials:
+
+```bash
+cp .env.example .env.local
+```
+
+Required variables:
+
+- `NEXT_PUBLIC_SUPABASE_URL` — your Supabase project URL
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) — your Supabase public key
+- `GEMINI_API_KEY` — your Google AI Studio API key (server-side only; never prefix with `NEXT_PUBLIC_`)
+
+## Database Setup
+
+Run `supabase/stories.sql` in your **Supabase Dashboard → SQL Editor** to create the `public.stories` table and Row Level Security policies.
+
+## Getting Started (Local — no Docker required)
 
 Install dependencies:
 
-    npm install
+```bash
+npm install
+```
 
 Start the development server:
 
-    npm run dev
+```bash
+npm run dev
+```
 
 Open http://localhost:3000.
 
-## Development
+## Running with Docker (Optional)
 
-The project is under active development. Frontend functionality is initially built using mock data before integrating the database and AI services.
+Make sure Docker Desktop is running and no other process is using port `3000`:
+
+```bash
+docker compose --env-file .env.local up --build
+```
+
+Open http://localhost:3000. To stop the container:
+
+```bash
+docker compose down
+```

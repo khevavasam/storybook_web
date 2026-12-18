@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant dark (&:where([data-theme^="dark"], [data-theme^="dark"] *));
 
 @theme inline {
   --color-background: var(--background);
@@ -50,6 +50,7 @@
 
 :root {
   color-scheme: light;
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
   /* Lavender is also the fallback for older or unrecognized theme values. */
   --background: #faf6ee;
   --foreground: #392e48;
@@ -150,6 +151,66 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+:root[data-theme="dark-forest"] {
+  color-scheme: dark;
+  --background: #0e1712;
+  --foreground: #eaf4ee;
+  --card: #15221a;
+  --card-foreground: #eaf4ee;
+  --popover: #15221a;
+  --popover-foreground: #eaf4ee;
+  --primary: #4ade80;
+  --primary-foreground: #092013;
+  --secondary: #1d3124;
+  --secondary-foreground: #eaf4ee;
+  --muted: #192a20;
+  --muted-foreground: #9cb8a6;
+  --accent: #1d3124;
+  --accent-foreground: #eaf4ee;
+  --destructive: #f87171;
+  --border: #253d2e;
+  --input: #345240;
+  --ring: #4ade80;
+  --sidebar: #15221a;
+  --sidebar-foreground: #eaf4ee;
+  --sidebar-primary: #4ade80;
+  --sidebar-primary-foreground: #092013;
+  --sidebar-accent: #1d3124;
+  --sidebar-accent-foreground: #eaf4ee;
+  --sidebar-border: #253d2e;
+  --sidebar-ring: #4ade80;
+}
+
+:root[data-theme="dark-magic"] {
+  color-scheme: dark;
+  --background: #160e18;
+  --foreground: #f7ecf8;
+  --card: #211525;
+  --card-foreground: #f7ecf8;
+  --popover: #211525;
+  --popover-foreground: #f7ecf8;
+  --primary: #f472b6;
+  --primary-foreground: #260919;
+  --secondary: #311d36;
+  --secondary-foreground: #f7ecf8;
+  --muted: #29182e;
+  --muted-foreground: #c4a6c9;
+  --accent: #311d36;
+  --accent-foreground: #f7ecf8;
+  --destructive: #fb7185;
+  --border: #3f2645;
+  --input: #54345c;
+  --ring: #f472b6;
+  --sidebar: #211525;
+  --sidebar-foreground: #f7ecf8;
+  --sidebar-primary: #f472b6;
+  --sidebar-primary-foreground: #260919;
+  --sidebar-accent: #311d36;
+  --sidebar-accent-foreground: #f7ecf8;
+  --sidebar-border: #3f2645;
+  --sidebar-ring: #f472b6;
 }
 
 @layer base {

@@ -18,6 +18,7 @@ const storySchema = {
     title: { type: Type.STRING },
     summary: { type: Type.STRING },
     moral: { type: Type.STRING },
+    coverSvg: { type: Type.STRING },
     pages: {
       type: Type.ARRAY,
       items: {
@@ -32,13 +33,63 @@ const storySchema = {
       },
     },
   },
-  required: ["title", "summary", "moral", "pages"],
+  required: ["title", "summary", "moral", "coverSvg", "pages"],
+}
+
+type GeminiStoryResponse = GeneratedStoryContent & {
+  coverSvg?: string
 }
 
 function targetPageCount(lengthMinutes: number): number {
   if (lengthMinutes <= 3) return 4
   if (lengthMinutes <= 5) return 6
   return 9
+}
+
+function buildFallbackCoverSvg(genres: string[]): string {
+  const isNight = genres.some((g) =>
+    ["Bedtime", "Space", "Mystery", "Sci-Fi", "Magic"].includes(g)
+  )
+  const skyTop = isNight ? "#1e1b4b" : "#bae6fd"
+  const skyBottom = isNight ? "#312e81" : "#fef3c7"
+  const hillBack = isNight ? "#3730a3" : "#86efac"
+  const hillFront = isNight ? "#1e293b" : "#4ade80"
+  const celestial = isNight ? "#fde68a" : "#facc15"
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${skyTop}" />
+      <stop offset="100%" stop-color="${skyBottom}" />
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#sky)" />
+  <circle cx="310" cy="72" r="32" fill="${celestial}" />
+  <circle cx="84" cy="54" r="4" fill="#ffffff" opacity="0.85" />
+  <circle cx="156" cy="40" r="3" fill="#ffffff" opacity="0.7" />
+  <circle cx="228" cy="64" r="3.5" fill="#ffffff" opacity="0.8" />
+  <path d="M0 220 Q110 165 230 215 T400 205 L400 300 L0 300 Z" fill="${hillBack}" />
+  <path d="M0 245 Q140 195 270 240 T400 235 L400 300 L0 300 Z" fill="${hillFront}" />
+</svg>`
+}
+
+function toSvgDataUrl(rawSvg: string | undefined, genres: string[]): string {
+  const match = rawSvg?.trim().match(/<svg[\s\S]*?<\/svg>/i)
+  let svg = match ? match[0] : buildFallbackCoverSvg(genres)
+
+  // Strip any script tags for safety when rendering via data URL
+  svg = svg.replace(/<script[\s\S]*?<\/script>/gi, "")
+
+  // Browsers require xmlns on <svg> to render data:image/svg+xml inside <img>
+  if (!/\bxmlns\s*=/.test(svg)) {
+    svg = svg.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"')
+  }
+  if (!/\bviewBox\s*=/.test(svg)) {
+    svg = svg.replace(/<svg\b/i, '<svg viewBox="0 0 400 300"')
+  }
+
+  const base64 = Buffer.from(svg, "utf-8").toString("base64")
+  return `data:image/svg+xml;base64,${base64}`
 }
 
 export async function POST(request: Request) {
@@ -102,6 +153,7 @@ export async function POST(request: Request) {
         `- Create exactly ${pagesCount} pages numbered 1 through ${pagesCount}.`,
         `- Each page should have a short evocative heading, 2 to 4 engaging sentences for children, and a vivid illustrationPrompt describing the scene.`,
         `- Include a concise 1-sentence summary and a gentle 1-sentence moral.`,
+        `- For coverSvg, return a cute, colorful children's storybook cover illustration as valid raw <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">...</svg> markup using flat rounded vector shapes and cozy colors, with no <text> elements, no external URLs, and no markdown fences.`,
       ].join("\n"),
       config: {
         systemInstruction: SYSTEM_RULES,
@@ -117,25 +169,9 @@ export async function POST(request: Request) {
       )
     }
 
-    const storyContent = JSON.parse(response.text) as GeneratedStoryContent
-
-    let imageUrl: string | null = null
-
-    try {
-      const svgRes = await ai.models.generateContent({
-        model: "gemini-3.5-flash-lite",
-        contents: `Create a very simple, cute, colorful children's storybook illustration as a valid SVG (viewBox="0 0 400 300") for a story titled "${storyContent.title}". Use flat rounded vector shapes, a soft sky or cozy background, and friendly storybook colors. Do not include any text or letters inside the SVG. Return ONLY raw <svg>...</svg> markup with no markdown fences.`,
-      })
-
-      const raw = svgRes.text?.trim() ?? ""
-      const match = raw.match(/<svg[\s\S]*<\/svg>/i)
-      if (match) {
-        const base64 = Buffer.from(match[0], "utf-8").toString("base64")
-        imageUrl = `data:image/svg+xml;base64,${base64}`
-      }
-    } catch (err) {
-      console.error("SVG generation failed:", err)
-    }
+    const parsed = JSON.parse(response.text) as GeminiStoryResponse
+    const { coverSvg, ...storyContent } = parsed
+    const imageUrl = toSvgDataUrl(coverSvg, genres)
 
     const { data, error: dbError } = await supabase
       .from("stories")

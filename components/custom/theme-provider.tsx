@@ -9,6 +9,8 @@ export const themeLabels = {
   blossom: "Blossom",
   honey: "Honey",
   dark: "Dark",
+  "dark-forest": "Dark Forest",
+  "dark-magic": "Dark Magic",
 }
 
 export const defaultTheme = "lavender"

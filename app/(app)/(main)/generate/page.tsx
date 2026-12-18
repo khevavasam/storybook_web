@@ -113,10 +113,10 @@ export default function GeneratePage() {
   const canSubmit = prompt.trim().length > 0 && genres.length >= MIN_GENRES
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-2xl space-y-6">
       <PageHeading>Generate a story</PageHeading>
 
-      <Card className="mx-auto w-full max-w-2xl rounded-3xl border-border/80 bg-card/60 shadow-sm">
+      <Card className="w-full rounded-3xl border-border/80 bg-card/60 shadow-sm">
         <CardContent className="p-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Prompt Input */}

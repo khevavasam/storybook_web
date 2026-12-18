@@ -234,7 +234,7 @@ export function ExploreStories({
             onChange={(event) =>
               updateFilters(search.current?.value ?? query, event.target.value)
             }
-            className="h-9 rounded-xl border border-input bg-card px-3 text-sm text-card-foreground"
+            className="h-9 w-full rounded-xl border border-input bg-card px-3 text-sm text-card-foreground sm:w-auto"
           >
             <option value="">All genres</option>
             {STORY_GENRES.map((item) => (

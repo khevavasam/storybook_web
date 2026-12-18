@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTransition } from "react"
-import { Compass, Library, LogOut, Sparkles } from "lucide-react"
+import { Compass, Library, LogOut, Menu, Sparkles } from "lucide-react"
 
 import { logout } from "@/app/auth-actions"
 import { ThemeToggle } from "@/components/custom/theme-toggle"
@@ -43,16 +43,16 @@ export function MainNavbar({ user }: MainNavbarProps) {
 
   return (
     <header className="shrink-0 border-b bg-card/80 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6">
         <Link
           href="/entry_screen"
-          className="text-xl font-bold tracking-tight text-foreground"
+          className="shrink-0 text-xl font-bold tracking-tight text-foreground"
         >
           storybook.
         </Link>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <NavigationMenu aria-label="Main navigation">
+          <NavigationMenu aria-label="Main navigation" className="hidden sm:flex">
             <NavigationMenuList className="gap-1 sm:gap-2">
               <NavigationMenuItem>
                 <NavigationMenuLink
@@ -92,6 +92,37 @@ export function MainNavbar({ user }: MainNavbarProps) {
               </NavigationMenuItem>
             </NavigationMenuList>
           </NavigationMenu>
+
+          <div className="sm:hidden">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Open navigation menu"
+                  />
+                }
+              >
+                <Menu className="size-4" aria-hidden="true" />
+              </DropdownMenuTrigger>
+
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem render={<Link href="/explore" />}>
+                  <Compass className="size-4" aria-hidden="true" />
+                  <span>Explore</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem render={<Link href="/library" />}>
+                  <Library className="size-4" aria-hidden="true" />
+                  <span>Library</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem render={<Link href="/generate" />}>
+                  <Sparkles className="size-4" aria-hidden="true" />
+                  <span>Create story</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
 
           <ThemeToggle />
 

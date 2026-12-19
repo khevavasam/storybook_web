@@ -20,8 +20,8 @@ export async function proxy(request: NextRequest) {
   const { data, error } = await client.auth.getClaims()
   const signedIn = !error && Boolean(data?.claims?.sub)
   const path = request.nextUrl.pathname
-  const target = path === "/" ? (signedIn ? "/home" : "/login")
-    : path === "/login" ? (signedIn ? "/home" : null)
+  const target = path === "/" ? (signedIn ? "/entry_screen" : "/login")
+    : path === "/login" ? (signedIn ? "/entry_screen" : null)
     : signedIn ? null : "/login"
 
   if (target && ["GET", "HEAD"].includes(request.method)) {
@@ -37,5 +37,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: ["/", "/login", "/home/:path*", "/generate/:path*", "/explore/:path*",
-    "/library/:path*", "/stories/:path*"],
+    "/library/:path*"],
 }

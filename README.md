@@ -30,17 +30,23 @@ A web application for generating, exploring, and reading children's stories.
 
 ## Environment Setup
 
-Copy `.env.example` to `.env.local` and fill in your credentials:
+Use Node.js 20.9 or newer and npm for local development. Copy `.env.example` to `.env.local` and fill in your credentials:
 
 ```bash
 cp .env.example .env.local
 ```
+
+On Windows, use `Copy-Item .env.example .env.local` in PowerShell.
 
 Required variables:
 
 - `NEXT_PUBLIC_SUPABASE_URL` — your Supabase project URL
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` (or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) — your Supabase public key
 - `GEMINI_API_KEY` — your Google AI Studio API key (server-side only; never prefix with `NEXT_PUBLIC_`)
+
+## Google Sign-in
+
+Enable the Google provider in Supabase Auth. Register the callback URL shown by Supabase in your Google OAuth client. For local development, add  http://localhost:3000/auth/callback  to the allowed redirect URLs in Supabase Auth.
 
 ## Database Setup
 
@@ -51,7 +57,7 @@ Run `supabase/stories.sql` in your **Supabase Dashboard → SQL Editor** to crea
 Install dependencies:
 
 ```bash
-npm install
+npm ci
 ```
 
 Start the development server:
@@ -61,6 +67,8 @@ npm run dev
 ```
 
 Open http://localhost:3000.
+
+Run `npm run lint` to check the code or `npm run build` to create a production build. Use `npm start` to serve that build locally.
 
 ## Running with Docker (Optional)
 
